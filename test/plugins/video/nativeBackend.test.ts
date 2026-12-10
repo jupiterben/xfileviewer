@@ -5,7 +5,16 @@ import { createNativeBackend, type NativeSnapshot } from "../../../src/plugins/v
 import { createPlayerShell } from "../../../src/plugins/video/playerShell";
 import type { ViewerContext } from "../../../src/core/types";
 
+const handlers = vi.hoisted(() => new Map<string, (event: { payload: NativeSnapshot & { session: string } }) => void>());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (name: string, handler: (event: { payload: NativeSnapshot & { session: string } }) => void) => {
+    handlers.set(name, handler);
+    return () => {
+      if (handlers.get(name) === handler) handlers.delete(name);
+    };
+  }),
+}));
 
 const RECT = { left: 10, top: 20, width: 640, height: 360 };
 let roCallbacks: Array<() => void> = [];
@@ -61,8 +70,23 @@ function resizeCallbacks() {
   for (const cb of roCallbacks) cb();
 }
 
+function openedSession(): string {
+  const call = [...vi.mocked(invoke).mock.calls].reverse().find((entry) => entry[0] === "native_video_open");
+  const args = call?.[1] as { session: string } | undefined;
+  if (!args) throw new Error("native open was not called");
+  return args.session;
+}
+
+async function emitStatus(partial: Partial<NativeSnapshot>) {
+  const handler = handlers.get("native-video-status");
+  if (!handler) throw new Error("status listener missing");
+  handler({ payload: { ...baseSnapshot(), ...partial, session: openedSession() } });
+  await Promise.resolve();
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  handlers.clear();
   localStorage.clear();
   roCallbacks = [];
   snapshot = baseSnapshot();
@@ -127,7 +151,7 @@ describe("native video backend", () => {
       ? new Promise<void>(resolve => { finish = resolve; }) : Promise.resolve(null)) as never);
     const { backend } = mount();
     const opening = backend.open();
-    await Promise.resolve();
+    for (let i = 0; i < 20 && finish === undefined; i++) await Promise.resolve();
     backend.destroy();
     finish();
     await opening;
@@ -153,11 +177,9 @@ describe("native video backend", () => {
   });
 
   it("reports the decoded video size, not the scaled display size", async () => {
-    vi.useFakeTimers();
     const { backend, shell, ctx } = mount();
     await backend.open();
-    snapshot = {
-      ...baseSnapshot(),
+    await emitStatus({
       width: 960,
       height: 540,
       videoWidth: 1920,
@@ -165,8 +187,7 @@ describe("native video backend", () => {
       duration: 30,
       time: 4,
       paused: false,
-    };
-    await vi.advanceTimersByTimeAsync(100);
+    });
     expect(ctx.onContentSize).toHaveBeenCalledWith(1920, 1080, {
       width: 0,
       height: 48,
@@ -178,23 +199,19 @@ describe("native video backend", () => {
   });
 
   it("forwards end of file once", async () => {
-    vi.useFakeTimers();
     const { backend, ctx } = mount();
     await backend.open();
-    snapshot = { ...baseSnapshot(), ended: true, duration: 10, time: 10 };
-    await vi.advanceTimersByTimeAsync(100);
-    await vi.advanceTimersByTimeAsync(100);
+    await emitStatus({ ended: true, duration: 10, time: 10 });
+    await emitStatus({ ended: true, duration: 10, time: 10 });
     expect(ctx.onEnded).toHaveBeenCalledTimes(1);
     backend.destroy();
   });
 
   it("surfaces decoder errors through the viewer context", async () => {
-    vi.useFakeTimers();
     const { backend, ctx } = mount();
     await backend.open();
-    snapshot = { ...baseSnapshot(), error: "视频解码失败：unsupported codec" };
-    await vi.advanceTimersByTimeAsync(100);
-    await vi.advanceTimersByTimeAsync(100);
+    await emitStatus({ error: "视频解码失败：unsupported codec" });
+    await emitStatus({ error: "视频解码失败：unsupported codec" });
     expect(ctx.onError).toHaveBeenCalledWith("视频解码失败：unsupported codec");
     expect(ctx.onError).toHaveBeenCalledTimes(1);
     backend.destroy();
@@ -249,13 +266,15 @@ describe("native video backend", () => {
     );
   });
 
-  it("stops polling after destroy", async () => {
+  it("stops listening after destroy", async () => {
     vi.useFakeTimers();
-    const { backend } = mount();
+    const { backend, ctx } = mount();
     await backend.open();
     backend.destroy();
     vi.clearAllMocks();
     await vi.advanceTimersByTimeAsync(500);
     expect(invoke).not.toHaveBeenCalled();
+    expect(handlers.has("native-video-status")).toBe(false);
+    expect(ctx.onEnded).not.toHaveBeenCalled();
   });
 });

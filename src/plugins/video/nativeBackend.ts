@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { ViewerContext } from "../../core/types";
 import type { PlayerShell, VideoBackend } from "./playerShell";
 
@@ -22,15 +23,19 @@ export interface NativeSnapshot {
   videoHeight: number;
   ended: boolean;
   error: string | null;
+  /** Monotonic per emitted snapshot. Older revisions are ignored. */
+  revision?: number;
 }
 
-const POLL_MS = 100;
+/** Pushed by the libmpv session thread. Matches `STATUS_EVENT` in native_video.rs. */
+const STATUS_EVENT = "native-video-status";
 
 let sessionCounter = 0;
 
 /**
- * Windows backend: libmpv owns decoding and a child window that sits on top of
- * the WebView. This side only feeds it a rectangle and relays the control bar.
+ * Windows backend: libmpv decodes on its own thread and draws into a child
+ * window. Playback state arrives as events; play, seek, and volume only enqueue
+ * a command. This side never polls libmpv.
  */
 export function createNativeBackend(
   shell: PlayerShell,
@@ -41,10 +46,11 @@ export function createNativeBackend(
   let errored = false;
   let endedFired = false;
   let sizeReported = false;
-  let timer: number | undefined;
   let frame = 0;
   let observer: ResizeObserver | undefined;
   let opened = false;
+  let unlisten: (() => void) | undefined;
+  let seenRevision = -1;
   const closeSession = () => {
     if (!opened) return;
     opened = false;
@@ -77,26 +83,15 @@ export function createNativeBackend(
     );
   }
 
-  async function poll() {
-    if (cancelled) return;
-    let snapshot: NativeSnapshot | null;
-    try {
-      snapshot = await invoke<NativeSnapshot | null>("native_video_status", {
-        session,
-      });
-    } catch (err) {
-      if (!cancelled && !errored) {
-        errored = true;
-        shell.fail(err instanceof Error ? err.message : String(err));
-      }
-      return;
+  function applySnapshot(snapshot: NativeSnapshot) {
+    if (cancelled || errored) return;
+    if (snapshot.revision != null) {
+      if (snapshot.revision < seenRevision) return;
+      seenRevision = snapshot.revision;
     }
-    if (cancelled || !snapshot) return;
     if (snapshot.error) {
-      if (!errored) {
-        errored = true;
-        shell.fail(snapshot.error);
-      }
+      errored = true;
+      shell.fail(snapshot.error);
       return;
     }
     shell.setStatus(null);
@@ -119,6 +114,24 @@ export function createNativeBackend(
     }
   }
 
+  // Subscribe before open() returns so the first property burst is not dropped.
+  // If the listener attaches late, the one-shot status read fills the gap from
+  // the cache the session thread already published. Neither path calls libmpv
+  // on the window thread.
+  const eventsReady = listen<NativeSnapshot & { session: string }>(
+    STATUS_EVENT,
+    (event) => {
+      if (event.payload.session !== session) return;
+      applySnapshot(event.payload);
+    },
+  ).then((fn) => {
+    if (cancelled) {
+      fn();
+      return;
+    }
+    unlisten = fn;
+  });
+
   return {
     async open() {
       if (cancelled) return;
@@ -135,6 +148,11 @@ export function createNativeBackend(
         closeSession();
         return;
       }
+      await eventsReady;
+      if (cancelled) {
+        closeSession();
+        return;
+      }
       // The overlay window is a UX enhancement, not a playback dependency:
       // on failure keep playing and leave the popup inside the control bar.
       await invoke("native_video_overlay", { session }).catch(
@@ -146,6 +164,16 @@ export function createNativeBackend(
         },
       );
       if (cancelled) return;
+      try {
+        const snapshot = await invoke<NativeSnapshot | null>("native_video_status", { session });
+        if (snapshot) applySnapshot(snapshot);
+      } catch (err) {
+        if (!cancelled && !errored) {
+          errored = true;
+          shell.fail(err instanceof Error ? err.message : String(err));
+        }
+      }
+      if (cancelled) return;
       observer = new ResizeObserver(() => {
         if (frame) return;
         frame = window.requestAnimationFrame(() => {
@@ -154,8 +182,6 @@ export function createNativeBackend(
         });
       });
       observer.observe(shell.surface);
-      timer = window.setInterval(() => void poll(), POLL_MS);
-      void poll();
     },
     setPaused(paused) {
       void invoke("native_video_control", { session, paused }).catch(() => undefined);
@@ -171,7 +197,8 @@ export function createNativeBackend(
     destroy() {
       if (cancelled) return;
       cancelled = true;
-      if (timer !== undefined) window.clearInterval(timer);
+      unlisten?.();
+      unlisten = undefined;
       if (frame) window.cancelAnimationFrame(frame);
       observer?.disconnect();
       closeSession();
