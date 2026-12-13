@@ -8,9 +8,9 @@
 - 视频：画面 contain 铺满剩余区域，控制条高度计入窗口，无垂直滚动条
 - 设置：空状态进入，按 Kind 分组勾选，Apply 后才改系统默认打开方式
 - 系统：fileAssociations（含 md/markdown）、asset protocol；允许多进程多开
-- 安装：`./install_linux.sh`（`./install.sh` 为兼容入口）默认沿用源码版本；`--bump-version` 才升高版本（`max(源码补丁+1, git提交数, 已安装+1)`）并写入 package.json / tauri.conf.json / Cargo.toml；空状态与设置页显示 `v…`
+- 安装：`./install.sh`（`install-unix.sh` / `install_windows.sh`）默认沿用源码版本；`--bump-version` 才升高版本（`max(源码补丁+1, git提交数, 已安装+1)`）并写入 package.json / tauri.conf.json / Cargo.toml；空状态与设置页显示 `v…`
 - 安装选包：按戳记版本匹配 `*_${version}_*.deb`（rpm：`*-${version}-*.rpm`），找不到则列出目录并失败；同版本 `apt --reinstall`；构建前清理旧 bundle
 - 图标：仓库只保留 `assets/icon-source.svg`，各平台尺寸在 `prepare:icons` / `tauri` 前后生成到 `src-tauri/icons/`
-- 验证：`npm test` 41 files / 197 passed；前端测试在 `test/`（镜像 `src/`）
+- 验证：`pnpm test`；前端测试在 `test/`（镜像 `src/`）
 
 未做：图片墙、插件市场、原生解码插件、PlantUML / Markdown 导出。

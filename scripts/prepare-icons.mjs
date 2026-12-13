@@ -28,7 +28,7 @@ if (!stale) {
 
 const cli = resolve(root, 'node_modules/@tauri-apps/cli/tauri.js');
 if (!existsSync(cli)) {
-  throw new Error('Missing @tauri-apps/cli. Run npm ci first.');
+  throw new Error('Missing @tauri-apps/cli. Run pnpm install first.');
 }
 
 console.log('Generating app icons from icon-source.svg…');

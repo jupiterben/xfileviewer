@@ -6,7 +6,7 @@ FBX 显示：`@infloopgame/lib-fbx` 用 `^0.1.2`。加载走 lib-fbx 参考 view
 
 前端 Vitest 用例在仓库根 `test/`，目录镜像 `src/`（如 `src/shell/foo.ts` → `test/shell/foo.test.ts`）。`vite.config.ts` 的 `test.include` 为 `test/**/*.test.ts`。
 
-图标：git 只跟踪 `assets/icon-source.svg`。`tauri dev` / `tauri build` 前跑 `npm run prepare:icons`（`tauri icon`），按源图生成各平台图标到 `src-tauri/icons/`（该目录已 gitignore）。
+图标：git 只跟踪 `assets/icon-source.svg`。`tauri dev` / `tauri build` 前跑 `pnpm run prepare:icons`（`tauri icon`），按源图生成各平台图标到 `src-tauri/icons/`（该目录已 gitignore）。前端依赖统一用 pnpm（`pnpm-lock.yaml` + `packageManager`）。
 
 可多开：已去掉单实例锁，再双击文件会新开窗口，互不影响。向已有窗口拖放仍替换该窗口内容。Esc 只关当前窗口。
 
@@ -30,8 +30,8 @@ Esc：查看/空状态关闭窗口退出；设置页先关掉设置；关联确�
 
 空状态可进设置：关联文件格式（按 Kind 分组勾选，Apply 才改系统默认打开方式）。看文件时没有关联入口。
 
-内置 Markdown 查看器支持 8 套主题和 4 档正文宽度。一键编译安装：`./install_linux.sh`（`./install.sh` 转交同一脚本；默认沿用源码版本，加 `--bump-version` 才升高补丁号，取 源码+1 / git 提交数 / 已安装+1 的最大值）。空状态和设置页显示当前版本。
+内置 Markdown 查看器支持 8 套主题和 4 档正文宽度。一键编译安装：`./install.sh`（Linux/macOS 走 `install-unix.sh`，Windows MSYS 走 `install_windows.sh`；默认沿用源码版本，加 `--bump-version` 才升高补丁号）。空状态和设置页显示当前版本。
 
-Windows 默认走随安装包分发的 libmpv（`native/mpv/libmpv-2.dll`），自带 HEVC 解码。`install.bat` 不再检测系统 HEVC；运行中若 libmpv 失败回退到 WebView 元素、且 HEVC/H.265 视频被 `MEDIA_ERR_SRC_NOT_SUPPORTED` 拒绝，DevTools 会提示装微软官方 HEVC 视频扩展。
+Windows 默认走随安装包分发的 libmpv（`native/mpv/libmpv-2.dll`），自带 HEVC 解码。运行中若 libmpv 失败回退到 WebView 且 HEVC 被 `MEDIA_ERR_SRC_NOT_SUPPORTED` 拒绝，DevTools 会提示装微软官方 HEVC 视频扩展。
 
-`install_linux.sh` 安装时按戳记版本选包（`*_${version}_*.deb` / rpm 等价），不再用 `*.deb[0]`；同版本走 `apt-get install --reinstall`。构建前会清掉 deb/rpm 输出目录里的旧包，避免残留干扰。
+Linux 安装时按戳记版本选包（`*_${version}_*.deb` / rpm 等价），不再用 `*.deb[0]`；同版本走 `apt-get install --reinstall`。构建前会清掉 deb/rpm 输出目录里的旧包，避免残留干扰。
