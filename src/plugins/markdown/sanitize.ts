@@ -72,6 +72,7 @@ export async function sanitizeMarkdown(html: string): Promise<string> {
     SANITIZE_NAMED_PROPS: true,
     RETURN_DOM_FRAGMENT: true,
   });
+  if (!fragment) return "";
   // Namespacing IDs must also update references. Only reference IDs that really
   // exist inside this fragment; never point SVG/labels at the application shell.
   const ids = new Set([...fragment.querySelectorAll("[id]")].map(node => node.id));

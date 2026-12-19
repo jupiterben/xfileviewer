@@ -1,22 +1,22 @@
 // @vitest-environment jsdom
-import { mount, unmount } from "svelte";
 import { afterEach, expect, it, vi } from "vitest";
-import EmptyState from "../../src/ui/EmptyState.svelte";
+import EmptyState from "../../src/ui/EmptyState";
+import { mountUi } from "../../src/ui/mount";
 
-let view: ReturnType<typeof mount> | undefined;
+let dispose: (() => void) | undefined;
 
 afterEach(async () => {
-  if (view) await unmount(view);
-  view = undefined;
+  dispose?.();
+  dispose = undefined;
   document.body.replaceChildren();
 });
 
 it("exposes open and settings actions with the current version", () => {
   const onOpen = vi.fn();
   const onSettings = vi.fn();
-  view = mount(EmptyState, { target: document.body, props: {
+  ({ dispose } = mountUi(EmptyState, { target: document.body, props: {
     message: "No file open", version: "v-test", onOpen, onSettings,
-  } });
+  } }));
   expect(document.querySelector(".empty")?.textContent).toBe("No file open");
   expect(document.querySelector(".app-version")?.textContent).toBe("v-test");
   document.querySelector<HTMLButtonElement>(".empty-settings")!.click();
@@ -28,9 +28,9 @@ it("exposes open and settings actions with the current version", () => {
 it("prevents duplicate opens and restores controls when the picker is cancelled", async () => {
   let finish!: () => void;
   const onOpen = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
-  view = mount(EmptyState, { target: document.body, props: {
+  ({ dispose } = mountUi(EmptyState, { target: document.body, props: {
     message: "No file open", onOpen, onSettings: vi.fn(),
-  } });
+  } }));
   const button = document.querySelector<HTMLButtonElement>(".empty-open")!;
   button.click();
   button.click();

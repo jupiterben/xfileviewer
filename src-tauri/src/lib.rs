@@ -11,6 +11,7 @@ mod video_overlay;
 
 mod associations;
 mod launch;
+mod linux_webview;
 #[cfg(target_os = "macos")]
 mod macos_associations;
 mod media_commands;
@@ -24,6 +25,8 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    linux_webview::prepare_webkit_video();
     let launch = launch::first_file_arg(std::env::args());
     // HLS root resolved after the AppHandle is available; for now the media
     // server starts without HLS support, and the setup hook fills it in once

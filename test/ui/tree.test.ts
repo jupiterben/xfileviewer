@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { flushSync, mount, unmount } from "svelte";
-import Tree from "../../src/ui/Tree.svelte";
+import { flushSync, mountUi } from "../../src/ui/mount";
+import Tree from "../../src/ui/Tree";
 import { summarizeValue, valueTree, visibleTreeRows } from "../../src/ui/tree";
 
 describe("SDK value tree", () => {
@@ -66,7 +66,7 @@ describe("SDK value tree", () => {
   it("renders escaped values and supports tree keyboard navigation without bubbling", async () => {
     const target = document.createElement("div");
     document.body.append(target);
-    const view = mount(Tree, { target, props: {
+    const view = mountUi(Tree, { target, props: {
       label: "SDK", nodes: [valueTree("scene", { name: "<img src=x>", children: [1] })],
     } });
     flushSync();
@@ -99,7 +99,7 @@ describe("SDK value tree", () => {
     expect(target.querySelectorAll('[role="treeitem"]')).toHaveLength(1);
     expect(bubbled).not.toHaveBeenCalled();
     window.removeEventListener("keydown", bubbled);
-    await unmount(view);
+    view.dispose();
     target.remove();
   });
 });

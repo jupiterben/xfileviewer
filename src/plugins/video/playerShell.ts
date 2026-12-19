@@ -1,5 +1,5 @@
-import { mount, unmount } from "svelte";
-import VideoPlayer from "../../ui/VideoPlayer.svelte";
+import VideoPlayer from "../../ui/VideoPlayer";
+import { mountUi } from "../../ui/mount";
 import { emit, listen } from "@tauri-apps/api/event";
 import { isTauri } from "../../shell/platform";
 import { formatClock } from "../../shell/formatClock";
@@ -75,7 +75,7 @@ export function createPlayerShell(ctx: ViewerContext): PlayerShell {
   let lastAudibleVolume = audio.lastAudibleVolume;
 
   const target = document.createElement("div");
-  const view = mount(VideoPlayer, { target });
+  const view = mountUi(VideoPlayer, { target });
   const wrap = target.querySelector<HTMLElement>(".video-player")!;
   const surface = wrap.querySelector<HTMLElement>(".video-surface")!;
   const status = wrap.querySelector<HTMLElement>(".video-status")!;
@@ -331,7 +331,7 @@ export function createPlayerShell(ctx: ViewerContext): PlayerShell {
       unbindVolumeRail();
       window.removeEventListener("keydown", onKey);
       ctx.onToolbar?.(null);
-      void unmount(view);
+      view.dispose();
     },
   };
 }

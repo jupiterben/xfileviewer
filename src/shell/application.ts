@@ -1,6 +1,6 @@
-import { mount, unmount } from "svelte";
-import EmptyState from "../ui/EmptyState.svelte";
-import Sidebar from "../ui/Sidebar.svelte";
+import { mountImperative, mountUi } from "../ui/mount";
+import EmptyState from "../ui/EmptyState";
+import Sidebar from "../ui/Sidebar";
 import { filePathKey } from "../ui/fileTree";
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -62,17 +62,21 @@ const associations = createAssociationController(registry, open => {
 });
 const windowController = createWindowController(() => sequence?.kindId, associations.isOpen);
 let appVersionLabel = "";
-let emptyView: ReturnType<typeof mount> | undefined;
+let emptyDispose: (() => void) | undefined;
 
 const sidebarEl = document.querySelector<HTMLElement>("#sidebar")!;
-const sidebar = mount(Sidebar, { target: sidebarEl, props: {
-  onSelect: (index: number) => goTo(index),
-  onLoadDirectory: (path: string) => {
-    if (associations.isInteractionBlocked() || sequenceRequest !== openRequest
-      || !directoryPaths.has(filePathKey(path))) return;
-    void scanFolder(path, sequenceRequest);
+const sidebar = mountImperative({
+  Component: Sidebar,
+  target: sidebarEl,
+  props: {
+    onSelect: (index: number) => goTo(index),
+    onLoadDirectory: (path: string) => {
+      if (associations.isInteractionBlocked() || sequenceRequest !== openRequest
+        || !directoryPaths.has(filePathKey(path))) return;
+      void scanFolder(path, sequenceRequest);
+    },
   },
-} });
+});
 
 function syncSidebar() {
   sidebarEl.hidden = settingsOpen || !sequence;
@@ -111,10 +115,11 @@ function showEmpty(message: string) {
   sequence = null;
   host.replaceChildren();
   syncSidebar();
-  emptyView = mount(EmptyState, { target: host, props: {
+  emptyDispose?.();
+  emptyDispose = mountUi(EmptyState, { target: host, props: {
     message, version: appVersionLabel, onOpen: openWithDialog,
     onSettings: () => { void associations.open(); },
-  } });
+  } }).dispose;
   updateChrome();
   windowController.sync();
 }
@@ -135,7 +140,7 @@ function syncNavButtons(disabled: boolean, meta?: { position: string; scanStatus
 }
 
 function destroyViewer() {
-  if (emptyView) { void unmount(emptyView); emptyView = undefined; }
+  if (emptyDispose) { emptyDispose(); emptyDispose = undefined; }
   viewerSession.destroy();
   windowController.clearContent();
   workspace.classList.remove("video-viewing");
@@ -182,7 +187,7 @@ function updateChrome() {
 function mountCurrent() {
   const path = currentPath();
   if (!sequence || !path) return;
-  if (emptyView) { void unmount(emptyView); emptyView = undefined; }
+  if (emptyDispose) { emptyDispose(); emptyDispose = undefined; }
   const viewer = registry.viewerFor(path);
   host.replaceChildren();
   if (!viewer) {

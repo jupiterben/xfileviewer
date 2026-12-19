@@ -37,6 +37,7 @@ describe("model feature parity", () => {
   });
   it("renders safe metadata and collapses the info panel accessibly", () => {
     const info = createInfoPanel();
+    document.body.append(info.toggle.parentElement!);
     info.update("<b>model.glb</b>", 2048, "GLB", new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(1, 2, 3)), { meshes: 1, materials: 2, vertices: 3, triangles: 1, splats: 0, animations: 4 });
     expect(info.panel.querySelector("b")).toBeNull();
     expect(info.panel.textContent).toContain("2.00 KB");

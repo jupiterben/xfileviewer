@@ -1,6 +1,6 @@
-import { mount, unmount, flushSync } from "svelte";
-import MarkdownViewer from "../ui/MarkdownViewer.svelte";
-import MarkdownChoices from "../ui/MarkdownChoices.svelte";
+import MarkdownViewer from "../ui/MarkdownViewer";
+import MarkdownChoices from "../ui/MarkdownChoices";
+import { flushSync, mountImperative, mountUi } from "../ui/mount";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { KIND_DOCUMENT } from "../core/types";
@@ -58,13 +58,17 @@ function mountMarkdown(el: HTMLElement, ctx: ViewerContext): ViewerHandle {
   applyTheme(el, theme);
   applyWidth(el, width);
 
-  const view = mount(MarkdownViewer, { target: el });
+  const view = mountUi(MarkdownViewer, { target: el });
   const body = el.querySelector<HTMLElement>(".markdown-body")!;
   const toggle = el.querySelector<HTMLButtonElement>(".md-theme-toggle")!;
   const picker = el.querySelector<HTMLElement>(".md-theme-picker")!;
-  const choices = mount(MarkdownChoices, { target: picker, props: {
-    onTheme: next => { void pickTheme(next); }, onWidth: next => pickWidth(next),
-  } });
+  const choices = mountImperative({
+    Component: MarkdownChoices,
+    target: picker,
+    props: {
+      onTheme: next => { void pickTheme(next); }, onWidth: next => pickWidth(next),
+    },
+  });
 
   let cancelled = false;
   let mermaidDone = false;
@@ -195,8 +199,8 @@ function mountMarkdown(el: HTMLElement, ctx: ViewerContext): ViewerHandle {
       cancelled = true;
       window.removeEventListener("keydown", onKey, true);
       body.removeEventListener("click", onClick);
-      void unmount(choices);
-      void unmount(view);
+      choices.dispose();
+      view.dispose();
       el.classList.remove("markdown-stage");
       delete el.dataset.mdTheme;
       delete el.dataset.mdWidth;

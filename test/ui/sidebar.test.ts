@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, unmount } from "svelte";
-import Sidebar from "../../src/ui/Sidebar.svelte";
+import { flushSync, mountImperative } from "../../src/ui/mount";
+import Sidebar from "../../src/ui/Sidebar";
 import type { SidebarFolders } from "../../src/ui/fileTree";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn() }));
@@ -10,7 +10,7 @@ vi.mock("../../src/shell/openWith", () => ({
 }));
 
 let target: HTMLElement;
-let view: { update: (items: string[], index: number, folders?: SidebarFolders) => void };
+let view: { update: (items: string[], index: number, folders?: SidebarFolders) => void; dispose: () => void };
 const items = ["/root/a.jpg", "/root/album2/b.jpg", "/root/album2/nested/c.jpg", "/root/z.jpg"];
 const folders = (overrides: Partial<SidebarFolders> = {}): SidebarFolders => ({
   session: 1, root: "/root", directories: ["/root/album2", "/root/album2/nested", "/root/empty"],
@@ -24,13 +24,13 @@ beforeEach(() => {
   target = document.createElement("div");
   document.body.append(target);
 });
-afterEach(async () => { await unmount(view); target.remove(); });
+afterEach(async () => { view.dispose(); target.remove(); });
 
 describe("sidebar directories", () => {
   it("expands and hides nested files, preserving the original selection index", () => {
     const onSelect = vi.fn();
     const onLoadDirectory = vi.fn();
-    view = mount(Sidebar, { target, props: { onSelect, onLoadDirectory } });
+    view = mountImperative({ Component: Sidebar, target, props: { onSelect, onLoadDirectory } });
     flushSync(() => view.update(items, 0, folders()));
     expect(fileTitles()).toEqual([items[0], items[3]]);
     button("/root/album2").click(); flushSync();
@@ -54,7 +54,7 @@ describe("sidebar directories", () => {
   });
 
   it("reveals the current branch on navigation but not after every streamed batch", () => {
-    view = mount(Sidebar, { target, props: { onSelect: vi.fn() } });
+    view = mountImperative({ Component: Sidebar, target, props: { onSelect: vi.fn() } });
     flushSync(() => view.update(items, 2, folders()));
     expect(button(items[2]).classList.contains("active")).toBe(true);
     button("/root/album2").click(); flushSync();
@@ -69,7 +69,7 @@ describe("sidebar directories", () => {
 
   it("shows loading, empty and retry states and remembers whole-list visibility", () => {
     const onLoadDirectory = vi.fn();
-    view = mount(Sidebar, { target, props: { onSelect: vi.fn(), onLoadDirectory } });
+    view = mountImperative({ Component: Sidebar, target, props: { onSelect: vi.fn(), onLoadDirectory } });
     flushSync(() => view.update(items, 0, folders({ loaded: ["/root"], loading: ["/root/empty"] })));
     button("/root/empty").click(); flushSync();
     expect(target.textContent).toContain("正在读取…");
@@ -90,7 +90,7 @@ describe("sidebar directories", () => {
   it("does not pull scrolling back to the active file when expanding or receiving batches", () => {
     const scroll = vi.fn();
     Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: scroll });
-    view = mount(Sidebar, { target, props: { onSelect: vi.fn() } });
+    view = mountImperative({ Component: Sidebar, target, props: { onSelect: vi.fn() } });
     flushSync(() => view.update(items, 0, folders()));
     scroll.mockClear();
     button("/root/album2").click(); flushSync();
@@ -100,7 +100,7 @@ describe("sidebar directories", () => {
   });
 
   it("supports keyboard expansion and roving focus without paging the viewer", async () => {
-    view = mount(Sidebar, { target, props: { onSelect: vi.fn(), onLoadDirectory: vi.fn() } });
+    view = mountImperative({ Component: Sidebar, target, props: { onSelect: vi.fn(), onLoadDirectory: vi.fn() } });
     flushSync(() => view.update(items, 0, folders()));
     const bubbled = vi.fn();
     window.addEventListener("keydown", bubbled);

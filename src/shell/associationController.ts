@@ -1,5 +1,5 @@
-import { mount, flushSync } from "svelte";
-import AssociationList from "../ui/AssociationList.svelte";
+import AssociationList from "../ui/AssociationList";
+import { flushSync, mountImperative } from "../ui/mount";
 import { invoke } from "@tauri-apps/api/core";
 import type { PluginRegistry } from "../core/registry";
 import { associationDecision, rememberAssociation, type AssociationSettings } from "./associations";
@@ -30,10 +30,14 @@ export function createAssociationController(
   let rows: AssociationRow[] = [];
   let applying = false;
 
-  const view = mount(AssociationList, { target: list, props: {
-    onKind: (kind, checked) => { rows = setKindGranted(rows, kind, checked); render(); },
-    onRow: (ext, checked) => { rows = setRowGranted(rows, ext, checked); render(); },
-  } });
+  const view = mountImperative({
+    Component: AssociationList,
+    target: list,
+    props: {
+      onKind: (kind, checked) => { rows = setKindGranted(rows, kind, checked); render(); },
+      onRow: (ext, checked) => { rows = setRowGranted(rows, ext, checked); render(); },
+    },
+  });
 
   async function refresh() {
     rows = buildAssociationRows(registry.extensionsWithPlugins());

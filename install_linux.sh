@@ -177,7 +177,7 @@ install_system_deps() {
   log "安装系统编译依赖（$PM）"
   case "$PM" in
     apt)
-      run_root apt-get update
+      # 不跑 apt-get update：第三方源经常拖很久，已有索引足够安装这些编译依赖。
       run_root apt-get install -y \
         libwebkit2gtk-4.1-dev \
         build-essential \

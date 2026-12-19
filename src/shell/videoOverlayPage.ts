@@ -1,5 +1,5 @@
-import { mount } from "svelte";
-import VideoOverlay from "../ui/VideoOverlay.svelte";
+import VideoOverlay from "../ui/VideoOverlay";
+import { mountUi } from "../ui/mount";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { bindVerticalVolumeRail } from "../plugins/video/verticalVolume";
@@ -30,7 +30,7 @@ export async function bootVideoOverlay(): Promise<void> {
   }, { capture: true });
   document.documentElement.classList.add("overlay-mode");
 
-  mount(VideoOverlay, { target: document.body });
+  mountUi(VideoOverlay, { target: document.body });
   const layer = document.querySelector<HTMLElement>(".video-overlay-layer")!;
   const pop = layer.querySelector<HTMLElement>(".video-overlay-pop")!;
   const volume = layer.querySelector<HTMLInputElement>(".video-overlay-volume")!;

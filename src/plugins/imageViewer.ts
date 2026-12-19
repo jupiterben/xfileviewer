@@ -1,5 +1,5 @@
-import { mount, unmount } from "svelte";
-import ImageViewer from "../ui/ImageViewer.svelte";
+import ImageViewer from "../ui/ImageViewer";
+import { mountUi } from "../ui/mount";
 import type { Viewer, ViewerContext, ViewerHandle } from "../core/types";
 
 export function imageViewer(id: string, extensions: string[]): Viewer {
@@ -14,6 +14,6 @@ export function imageViewer(id: string, extensions: string[]): Viewer {
 }
 
 function mountImage(el: HTMLElement, ctx: ViewerContext): ViewerHandle {
-  const view = mount(ImageViewer, { target: el, props: { ctx } });
-  return { destroy() { void unmount(view); } };
+  const view = mountUi(ImageViewer, { target: el, props: { ctx } });
+  return { destroy() { view.dispose(); } };
 }

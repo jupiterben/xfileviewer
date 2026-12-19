@@ -1,5 +1,5 @@
-import { flushSync, mount } from "svelte";
-import App from "../../src/ui/App.svelte";
+import App from "../../src/ui/App";
+import { flushSync, mountUi } from "../../src/ui/mount";
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import type { ViewerContext, ViewerNavigation } from "../../src/core/types";
@@ -72,7 +72,7 @@ vi.mock("../../src/plugins/builtin", () => ({
 it("boots with corrupt settings, scans, navigates, docks tools and discards stale viewer events", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   document.body.replaceChildren();
-  mount(App, { target: document.body });
+  mountUi(App, { target: document.body });
   const { bootApplication } = await import("../../src/shell/application");
   await expect(bootApplication()).resolves.toBeUndefined();
   expect(mocks.contexts[0].path).toBe("/fixtures/first.mp4");

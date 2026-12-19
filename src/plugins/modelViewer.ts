@@ -1,5 +1,5 @@
-import { mount, unmount } from "svelte";
-import ModelViewer from "../ui/ModelViewer.svelte";
+import ModelViewer from "../ui/ModelViewer";
+import { mountUi } from "../ui/mount";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Viewer } from "../core/types";
@@ -17,7 +17,7 @@ export function modelViewer(): Viewer {
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      const view = mount(ModelViewer, { target: el, props: {
+      const view = mountUi(ModelViewer, { target: el, props: {
         name: basename(ctx.path), path: ctx.path, onOpen: ctx.onOpen,
         onReset: () => reset(), onRotate: checked => { controls.autoRotate = checked; },
         onWireframe: checked => applyWireframe(checked),
@@ -127,7 +127,7 @@ export function modelViewer(): Viewer {
           renderer.dispose();
           renderer.forceContextLoss();
           info.destroy();
-          void unmount(view);
+          view.dispose();
         },
       };
     },

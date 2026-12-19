@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { mount } from "svelte";
 import { expect, it, vi } from "vitest";
-import App from "../../src/ui/App.svelte";
+import App from "../../src/ui/App";
+import { mountUi } from "../../src/ui/mount";
 import type { ViewerContext } from "../../src/core/types";
 
 const mocks = vi.hoisted(() => ({
@@ -55,7 +55,7 @@ vi.mock("../../src/plugins/builtin", () => ({
 const button = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!;
 
 it("opens from the empty startup screen, recovers from picker errors and resets empty-page controls", async () => {
-  mount(App, { target: document.body });
+  mountUi(App, { target: document.body });
   const { bootApplication } = await import("../../src/shell/application");
   await bootApplication();
   expect(button(".empty-open").disabled).toBe(false);

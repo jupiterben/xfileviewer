@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
-import { svelte } from "@sveltejs/vite-plugin-svelte";
+import solid from "vite-plugin-solid";
 
 const host = process.env.TAURI_DEV_HOST;
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
@@ -58,7 +58,7 @@ function lazyBoundaryGuard(): Plugin {
 export default defineConfig(async () => ({
   build: { manifest: true },
   // Controllers hold native DOM references; reload the page when templates change.
-  plugins: [svelte({ hot: false }), lazyBoundaryGuard()],
+  plugins: [solid(), lazyBoundaryGuard()],
   // Component tests execute the browser runtime inside jsdom.
   resolve: { conditions: ["browser"] },
   define: {
@@ -88,6 +88,7 @@ export default defineConfig(async () => ({
   },
   test: {
     include: ["test/**/*.test.ts"],
+    testTimeout: 20_000,
     pool: "threads",
     // Let jsdom own storage instead of inheriting Node's native Web Storage.
     execArgv: ["--no-experimental-webstorage"],

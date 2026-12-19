@@ -1,5 +1,5 @@
-import { mount, unmount, flushSync } from "svelte";
-import ModelInfo from "../../ui/ModelInfo.svelte";
+import ModelInfo from "../../ui/ModelInfo";
+import { flushSync, mountImperative } from "../../ui/mount";
 import * as THREE from "three";
 import type { FbxDetails } from "./fbx/details";
 
@@ -47,12 +47,12 @@ export function formatDimensions(box: THREE.Box3): string {
 
 export function createInfoPanel() {
   const target = document.createElement("div");
-  const view = mount(ModelInfo, { target });
+  const view = mountImperative({ Component: ModelInfo, target });
   const panel = target.querySelector<HTMLElement>(".model-info")!;
   const toggle = target.querySelector<HTMLButtonElement>(".model-info-toggle")!;
   return {
     panel, toggle,
-    destroy() { void unmount(view); },
+    destroy() { view.dispose(); },
     update(name: string, bytes: number, format: string, box: THREE.Box3, stats: ModelStats, details?: FbxDetails) {
       const rows: Array<[string, string | number]> = [
         ["文件名", name], ["文件大小", formatBytes(bytes)], ["格式", format],
