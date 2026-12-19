@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# xfileviewer 一键编译安装（Linux）
-# `sh install_linux.sh` 会走 dash，必须先转交 bash
+# xfileviewer 一键编译安装（Linux / macOS）
 if [ -z "${BASH_VERSION:-}" ]; then
   if command -v bash >/dev/null 2>&1; then
     exec bash "$0" "$@"
@@ -22,9 +21,9 @@ STAMPED_VERSION=""
 
 usage() {
   cat <<'EOF'
-用法: ./install_linux.sh [选项]
+用法: ./install.sh [选项]
 
-  检查并安装系统依赖 / Node / Rust，编译 Tauri 应用，再安装到系统。
+  Linux：系统依赖 / deb|rpm / 本地安装。macOS：CLT / .app → /Applications。
 
   --skip-deps      跳过系统依赖安装（仍检查 Node / Rust）
   --build-only     只编译，不安装
@@ -57,7 +56,7 @@ limit_build_jobs() {
     return 0
   fi
   local n jobs
-  n="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+  n="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
   [[ "$n" =~ ^[0-9]+$ ]] || n=2
   if (( n <= 2 )); then
     jobs=1
@@ -83,8 +82,10 @@ run_niced() {
 abs_path() {
   if have realpath; then
     realpath "$1"
-  else
+  elif have readlink; then
     readlink -f "$1"
+  else
+    python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"
   fi
 }
 
@@ -97,6 +98,11 @@ load_toolchains() {
     # shellcheck source=/dev/null
     source "$HOME/.nvm/nvm.sh"
   fi
+  if have brew; then
+    local brew_prefix
+    brew_prefix="$(brew --prefix 2>/dev/null || true)"
+    [[ -n "${brew_prefix:-}" && -d "${brew_prefix}/bin" ]] && PATH="${brew_prefix}/bin:${PATH}"
+  fi
 }
 
 node_major() {
@@ -104,11 +110,41 @@ node_major() {
   node -p "process.versions.node.split('.')[0]"
 }
 
+host_triple() {
+  rustc -vV 2>/dev/null | awk '/^host:/{print $2; exit}'
+}
+
+ensure_xcode_clt() {
+  xcode-select -p >/dev/null 2>&1 || die "未安装 Xcode Command Line Tools。请运行: xcode-select --install"
+  log "Xcode CLT: $(xcode-select -p)"
+}
+
 ensure_node() {
   load_toolchains
   local major
   major="$(node_major 2>/dev/null || true)"
   if [[ -n "${major:-}" && "$major" -ge "$MIN_NODE_MAJOR" ]]; then
+    log "Node $(node -v)"
+    return 0
+  fi
+
+  if [[ "$(uname -s)" == Darwin ]]; then
+    [[ "$SKIP_DEPS" -eq 1 ]] && die "未找到 Node.js ${MIN_NODE_MAJOR}+（--skip-deps 不会自动安装）"
+    log "安装 Node.js (>= ${MIN_NODE_MAJOR})"
+    if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
+      # shellcheck source=/dev/null
+      source "$HOME/.nvm/nvm.sh"
+      nvm install 22
+      nvm use 22
+    elif have brew; then
+      brew install node@22 || brew install node
+      load_toolchains
+    else
+      die "请安装 Node 22+（Homebrew 或 https://nodejs.org）"
+    fi
+    load_toolchains
+    major="$(node_major 2>/dev/null || true)"
+    [[ -n "${major:-}" && "$major" -ge "$MIN_NODE_MAJOR" ]] || die "Node.js 版本过低"
     log "Node $(node -v)"
     return 0
   fi
@@ -140,8 +176,23 @@ ensure_node() {
   load_toolchains
   major="$(node_major 2>/dev/null || true)"
   [[ -n "${major:-}" && "$major" -ge "$MIN_NODE_MAJOR" ]] || die "Node.js 版本过低（需要 ${MIN_NODE_MAJOR}+），当前: ${major:-未安装}"
-  have npm || die "未找到 npm"
-  log "Node $(node -v), npm $(npm -v)"
+  log "Node $(node -v)"
+}
+
+ensure_pnpm() {
+  load_toolchains
+  local pin
+  pin="$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).packageManager?.split('@')[1] || '10.18.3'" 2>/dev/null || echo 10.18.3)"
+  if have pnpm; then
+    log "pnpm $(pnpm -v)"
+    return 0
+  fi
+  have corepack || die "未找到 pnpm。请安装 Node.js 22+（含 corepack），或运行: corepack enable"
+  log "通过 corepack 启用 pnpm@${pin}"
+  corepack enable
+  corepack prepare "pnpm@${pin}" --activate
+  have pnpm || die "pnpm 安装失败"
+  log "pnpm $(pnpm -v)"
 }
 
 ensure_rust() {
@@ -150,6 +201,7 @@ ensure_rust() {
     log "Rust $(rustc --version)"
     return 0
   fi
+  [[ "$SKIP_DEPS" -eq 1 ]] && die "未找到 Rust（--skip-deps 不会自动安装）"
   have curl || die "安装 Rust 需要 curl"
   log "安装 Rust（rustup）"
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
@@ -236,7 +288,7 @@ install_system_deps() {
         patchelf
       ;;
     *)
-      die "无法识别包管理器。请先按 Tauri 文档装好依赖，再运行: ./install_linux.sh --skip-deps"
+      die "无法识别包管理器。请先按 Tauri 文档装好依赖，再运行: ./install.sh --skip-deps"
       ;;
   esac
 }
@@ -267,7 +319,11 @@ max_n() {
 }
 
 installed_app_version() {
-  local v=""
+  local v="" plist="/Applications/xfileviewer.app/Contents/Info.plist"
+  if [[ -f "$plist" ]]; then
+    defaults read "$plist" CFBundleShortVersionString 2>/dev/null || true
+    return 0
+  fi
   if have dpkg-query; then
     v="$(dpkg-query -W -f '${Version}' xfileviewer 2>/dev/null || true)"
     [[ -n "$v" ]] && { printf '%s' "$v"; return 0; }
@@ -340,13 +396,6 @@ writeJson("package.json", (pkg) => {
   pkg.version = version;
 });
 
-if (fs.existsSync("package-lock.json")) {
-  writeJson("package-lock.json", (lock) => {
-    lock.version = version;
-    if (lock.packages && lock.packages[""]) lock.packages[""].version = version;
-  });
-}
-
 writeJson("src-tauri/tauri.conf.json", (tauri) => {
   tauri.version = version;
 });
@@ -360,8 +409,51 @@ fs.writeFileSync(
 EOF
 }
 
+macos_bundle_dirs() {
+  local host
+  host="$(host_triple)"
+  printf '%s\n' "src-tauri/target/release/bundle/macos"
+  [[ -n "${host:-}" ]] && printf '%s\n' "src-tauri/target/${host}/release/bundle/macos"
+}
+
+clean_stale_macos_bundles() {
+  local dir
+  while IFS= read -r dir; do
+    [[ -d "$dir" ]] || continue
+    log "清理旧打包产物: $dir"
+    rm -rf "$dir/xfileviewer.app"
+  done < <(macos_bundle_dirs)
+}
+
+find_built_app() {
+  local dir app leftover=""
+  while IFS= read -r dir; do
+    app="${dir}/xfileviewer.app"
+    if [[ -d "$app" ]]; then
+      printf '%s' "$app"
+      return 0
+    fi
+    leftover="${leftover:+$leftover }${dir}"
+  done < <(macos_bundle_dirs)
+  die "未找到 xfileviewer.app（已检查: ${leftover:-无}）"
+}
+
+quit_running_app() {
+  pgrep -x xfileviewer >/dev/null 2>&1 || return 0
+  log "关闭正在运行的 xfileviewer"
+  osascript -e 'tell application "xfileviewer" to quit' >/dev/null 2>&1 || true
+  local i
+  for i in 1 2 3 4 5; do
+    pgrep -x xfileviewer >/dev/null 2>&1 || return 0
+    sleep 1
+  done
+  pkill -x xfileviewer >/dev/null 2>&1 || true
+  sleep 1
+  pgrep -x xfileviewer >/dev/null 2>&1 && die "请先手动退出 xfileviewer"
+}
+
 # 避免上次构建的旧包被 glob 误选（真正安装仍按戳记版本匹配）。
-clean_stale_bundles() {
+clean_stale_linux_bundles() {
   local dir
   for dir in src-tauri/target/release/bundle/deb src-tauri/target/release/bundle/rpm; do
     [[ -d "$dir" ]] || continue
@@ -433,11 +525,16 @@ install_deb() {
 }
 
 build_app() {
-  log "安装 npm 依赖"
-  if [[ -f package-lock.json ]]; then
-    npm ci
-  else
-    npm install
+  log "安装 pnpm 依赖"
+  [[ -f pnpm-lock.yaml ]] || die "缺少 pnpm-lock.yaml，请使用完整 git 克隆"
+  CI=true pnpm install --frozen-lockfile
+
+  limit_build_jobs
+  if [[ "$(uname -s)" == Darwin ]]; then
+    clean_stale_macos_bundles
+    log "编译 xfileviewer（macOS .app）"
+    run_niced pnpm run tauri build --bundles app
+    return 0
   fi
 
   local -a extra=(--ci)
@@ -447,10 +544,9 @@ build_app() {
     *) extra+=(--no-bundle) ;;
   esac
 
-  clean_stale_bundles
-  limit_build_jobs
+  clean_stale_linux_bundles
   log "编译 xfileviewer"
-  run_niced npm run tauri build -- "${extra[@]}"
+  run_niced pnpm run tauri build -- "${extra[@]}"
 }
 
 install_app() {
@@ -458,6 +554,22 @@ install_app() {
 
   local version="${STAMPED_VERSION:-}"
   [[ -n "$version" ]] || version="$(resolve_version)"
+
+  if [[ "$(uname -s)" == Darwin ]]; then
+    local src dest="/Applications/xfileviewer.app"
+    src="$(abs_path "$(find_built_app)")"
+    log "安装 ${src} → ${dest}（版本 ${version}）"
+    quit_running_app
+    if [[ -e "$dest" ]]; then
+      [[ -w "$dest" || -w /Applications ]] && rm -rf "$dest" || run_root rm -rf "$dest"
+    fi
+    if [[ -w /Applications ]]; then ditto "$src" "$dest"; else run_root ditto "$src" "$dest"; fi
+    xattr -dr com.apple.quarantine "$dest" >/dev/null 2>&1 || true
+    local lsregister="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+    [[ -x "$lsregister" ]] && "$lsregister" -f "$dest" || die "注册 macOS 文件类型失败"
+    log "安装完成。可执行: open -a xfileviewer -- /path/to/file"
+    return 0
+  fi
 
   local deb rpm bin
   bin="src-tauri/target/release/xfileviewer"
@@ -523,11 +635,17 @@ if [[ "$PRINT_VERSION" -eq 1 ]]; then
   exit 0
 fi
 
-[[ "$(uname -s)" == Linux ]] || die "当前脚本仅支持 Linux"
+case "$(uname -s)" in
+  Linux)
+    detect_pm
+    install_system_deps
+    ;;
+  Darwin) ensure_xcode_clt ;;
+  *) die "install-unix.sh 仅支持 Linux / macOS" ;;
+esac
 
-detect_pm
-install_system_deps
 ensure_node
+ensure_pnpm
 ensure_rust
 stamp_version
 build_app

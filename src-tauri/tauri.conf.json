@@ -4,9 +4,9 @@
   "version": "0.1.27",
   "identifier": "com.xfileviewer.app",
   "build": {
-    "beforeDevCommand": "npm run prepare:icons && npm run prepare:native && npm run dev",
+    "beforeDevCommand": "pnpm run prepare:icons && pnpm run prepare:native && pnpm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run prepare:icons && npm run prepare:native && npm run build",
+    "beforeBuildCommand": "pnpm run prepare:icons && pnpm run prepare:native && pnpm run build",
     "frontendDist": "../dist"
   },
   "app": {

@@ -10,13 +10,13 @@ const arch = process.env.XFILEVIEWER_MPV_ARCH || process.env.TAURI_ENV_ARCH || p
 const architectures = { x64: 'x86_64', x86_64: 'x86_64', arm64: 'aarch64', aarch64: 'aarch64', ia32: 'i686', x86: 'i686', i686: 'i686' };
 const target = architectures[arch];
 const hashes = {
-  x86_64: 'fac135c68a35b7639e39d72c0c365104edbaebdea39a0dfdd8c36e8c8e80faef',
-  aarch64: '9d4e0cf7370fd1dd9a91a9d8139f24a88ece9e58b00f5a9ca50b391d03114f2f',
-  i686: '8638828b06a30d9800667075815184e845a1b169cf07ada65b12595373cc1462',
+  x86_64: 'd35ca20b1e431ccee2fc2d3ba0da37d7f8734656af4377eec1315ac3f199e69b',
+  aarch64: '06eaad6cf95dde5b0a57eb66aaa634b5bd5feb1aa3b4367df2f19af268e46994',
+  i686: '0d2ed573234c22b9425926f631f7702e04983e12713df08f51e23f59c58634ff',
 };
 if (!target) throw new Error(`Unsupported native player architecture: ${arch}`);
-const name = `mpv-dev-${target}-20260903-git-69e63f425a.7z`;
-const url = `https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20260903/${name}`;
+const name = `mpv-dev-${target}-20261209-git-afd386480c.7z`;
+const url = `https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261209/${name}`;
 const output = resolve(root, 'src-tauri/resources/mpv');
 const cache = resolve(root, '.native-cache');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');

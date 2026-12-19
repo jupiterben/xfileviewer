@@ -105,10 +105,10 @@ function mountVideo(el: HTMLElement, ctx: ViewerContext): ViewerHandle {
         backend = null;
         shell.setStatus(null);
         // Most failures mean libmpv-2.dll is missing or the wrong architecture.
-        // Run `npm run prepare:native` (or `node scripts/prepare-native.mjs`)
+        // Run `pnpm run prepare:native` (or `node scripts/prepare-native.mjs`)
         // to fetch the bundled decoder, then rebuild the installer.
         console.warn(
-          "[video] native decoder unavailable, using WebView. If this clip failed to render, run `npm run prepare:native` to bundle libmpv-2.dll.",
+          "[video] native decoder unavailable, using WebView. If this clip failed to render, run `pnpm run prepare:native` to bundle libmpv-2.dll.",
           { path: ctx.path, error: err },
         );
         if (cancelled) return;

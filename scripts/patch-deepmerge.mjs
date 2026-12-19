@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // GHSA-gcqx-w48m-w2h4: upstream has no fixed release. Keep this small,
-// fail-closed patch reproducible after npm ci / pnpm install. Do not hide the
+// fail-closed patch reproducible after pnpm install. Do not hide the
 // advisory or falsify its version; security tests exercise the installed code.
 const require = createRequire(import.meta.url);
 let manifestPath;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 按当前系统设计转到对应的一键编译安装脚本
+# 一键安装入口 → install-unix.sh（Linux/macOS）或 install_windows.sh（Windows bash）
 if [ -z "${BASH_VERSION:-}" ]; then
   if command -v bash >/dev/null 2>&1; then
     exec bash "$0" "$@"
@@ -11,10 +11,13 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 case "$(uname -s)" in
-  Darwin) exec bash "$ROOT/install_macos.sh" "$@" ;;
-  Linux) exec bash "$ROOT/install_linux.sh" "$@" ;;
+  Darwin | Linux) exec bash "$ROOT/install-unix.sh" "$@" ;;
+  MINGW* | MSYS* | CYGWIN*) exec bash "$ROOT/install_windows.sh" "$@" ;;
   *)
-    echo "错误: 当前系统请使用 install.bat（Windows）" >&2
+    if [[ "${OS:-}" == "Windows_NT" ]] && command -v cmd.exe >/dev/null 2>&1; then
+      exec bash "$ROOT/install_windows.sh" "$@"
+    fi
+    echo "错误: 不支持的操作系统: $(uname -s)" >&2
     exit 1
     ;;
 esac

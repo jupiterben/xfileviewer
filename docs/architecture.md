@@ -52,13 +52,13 @@ model have not changed.
 
 ## Verification
 
-Use Node 22 (`.nvmrc`) and `npm ci`. Vitest workers disable Node's experimental
+Use Node 22 (`.nvmrc`) and `pnpm install --frozen-lockfile`. Vitest workers disable Node's experimental
 Web Storage so jsdom consistently owns browser storage.
 
 ```sh
-npm test
-npm run build
-npm run prepare:native
+pnpm test
+pnpm run build
+pnpm run prepare:native
 cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
 ```
 
